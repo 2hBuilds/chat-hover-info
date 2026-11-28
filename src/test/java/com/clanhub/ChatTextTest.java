@@ -192,4 +192,32 @@ public class ChatTextTest
 			ChatText.leadWidth("x <img=2> y", icon, text));
 		assertEquals("null", 0, ChatText.leadWidth(null, icon, text));
 	}
+
+	@Test
+	public void numberVariablesAreFilledInWithCommas()
+	{
+		// The drop broadcast as the game sends it since 2026-11 (the user's client log, 2026-11-28).
+		assertEquals("Quackers24 received a drop: Broken zombie axe (931,885 coins).", ChatText.plain(
+			"Quackers24 received a drop: Broken zombie axe<int_0=931885> (<int_0:spacer> coins)."));
+		assertEquals("Just NiTi received a drop: 6 x Oathplate shards (786,360 coins) from Yama.", ChatText.plain(
+			"Just NiTi received a drop: <int_0=6><int_0:spacer> x Oathplate shards<int_0=786360> (<int_0:spacer> coins) from Yama."));
+		assertEquals("a 10000000 b", ChatText.plain("a <int_v=10000000><int_v> b"));
+		assertEquals("odd x", ChatText.plain("<int_v=x>odd <int_v:spacer>"));
+		assertEquals("a name and a number 5", ChatText.plain("<str_v=name><int_v=5>a <str_v> and a number <int_v:spacer>"));
+		// The old wording has no tags and reads as before.
+		assertEquals("Klar received a drop: Dragon claws (121,453,000 coins).",
+			ChatText.plain("<img=2> Klar received a drop: Dragon claws (121,453,000 coins)."));
+	}
+
+	@Test
+	public void aSpanAfterANumberVariableWrapsTheRightWords()
+	{
+		final String raw = "Quackers24 received a drop: Broken zombie axe<int_0=931885> (<int_0:spacer> coins).";
+		final String plain = ChatText.plain(raw);
+		final int start = plain.indexOf("Broken zombie axe");
+		final String coloured = ChatText.colourSpans(raw, java.util.Collections.singletonList(
+			new int[] {start, start + "Broken zombie axe".length()}), new java.awt.Color(0, 0, 255));
+		assertEquals(plain, ChatText.plain(coloured));
+		org.junit.Assert.assertTrue(coloured, coloured.contains("<col=0000ff>Broken zombie axe<"));
+	}
 }

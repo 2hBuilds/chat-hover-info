@@ -155,4 +155,29 @@ public class BroadcastItemReaderTest
 			"ismellpoo received a drop: Crystal armour seed"));
 		assertEquals(null, reader.missed(ChatMessageType.CLAN_MESSAGE, "Klar: gz!!!"));
 	}
+
+	@Test
+	public void aDropLineInEitherWordingGivesItsCards()
+	{
+		final BroadcastItemReader reader = new BroadcastItemReader(echoing(), () -> true, new CardTables());
+		// Since 2026-11 the game sends the value and quantity as number variables; before, as plain text.
+		final String[] lines = {
+			"Quackers24 received a drop: Broken zombie axe<int_0=931885> (<int_0:spacer> coins).",
+			"<img=2> Small Za received a drop: Broken zombie axe (1,152,692 coins).",
+		};
+		for (final String line : lines)
+		{
+			final List<HoverCard> cards = reader.read(ChatMessageType.CLAN_MESSAGE, line);
+			assertEquals(line, 1, cards.size());
+			assertEquals("Broken zombie axe", cards.get(0).title());
+		}
+		final List<HoverCard> shards = reader.read(ChatMessageType.CLAN_MESSAGE,
+			"Just NiTi received a drop: <int_0=6><int_0:spacer> x Oathplate shards<int_0=786360> (<int_0:spacer> coins) from Yama.");
+		assertEquals(2, shards.size());
+		assertTrue(shards.get(0).title(), shards.get(0).title().contains("Oathplate shards"));
+		assertEquals(6, shards.get(0).quantity());
+		assertEquals("Yama", shards.get(1).title());
+		assertEquals(null, reader.missed(ChatMessageType.CLAN_MESSAGE,
+			"Quackers24 received a drop: Broken zombie axe<int_0=931885> (<int_0:spacer> coins)."));
+	}
 }

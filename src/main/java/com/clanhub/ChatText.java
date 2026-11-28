@@ -36,10 +36,13 @@ final class ChatText
 	/** The game's chat icon tag as a whole tag: {@code <img=N>}, group 1 the icon's number. */
 	private static final Pattern IMAGE = Pattern.compile("<img=(\\d{1,9})>");
 	/**
-	 * One of the game's string variables, as a whole tag: {@code <str_NAME=VALUE>} defines one (group 1 the name, group 3
-	 * the value, up to the first "&gt;") and {@code <str_NAME>} refers to one (group 2 is null).
+	 * One of the game's string or number variables, as a whole tag: {@code <str_NAME=VALUE>} or {@code <int_NAME=VALUE>}
+	 * defines one (group 1 the kind, group 2 the name, group 5 the value, up to the first "&gt;") and {@code <str_NAME>},
+	 * {@code <int_NAME>} or {@code <int_NAME:FORMAT>} refers to one (group 3 the format or null, group 4 null). Since
+	 * 2026-11 the drop broadcasts carry the value and the quantity this way: {@code Broken zombie axe<int_0=931885>
+	 * (<int_0:spacer> coins).}
 	 */
-	private static final Pattern VARIABLE = Pattern.compile("<str_([A-Za-z0-9_]+)(=([^>]*))?>");
+	private static final Pattern VARIABLE = Pattern.compile("<(str|int)_([A-Za-z0-9_]+)(?::([A-Za-z]+))?(=([^>]*))?>");
 	/**
 	 * The close of a span when no colour stands open before it: "<col" + {@link ChatColorType#NORMAL} + ">", the marker
 	 * RuneLite's chat manager replaces with the line's own colour (the line has to be stored with {@code
@@ -160,16 +163,38 @@ final class ChatText
 			{
 				out.append(tags.group());
 			}
-			else if (variable.group(2) != null)
+			else if (variable.group(4) != null)
 			{
-				values.put(variable.group(1), variable.group(3));
+				values.put(variable.group(1) + "_" + variable.group(2), variable.group(5));
 			}
 			else
 			{
-				out.append(values.getOrDefault(variable.group(1), ""));
+				out.append(shown(variable, values));
 			}
 		}
 		return out.append(raw, from, raw.length()).toString();
+	}
+
+	/**
+	 * What a variable's reference tag draws: the value its definition gave, or nothing when it had none. A number drawn
+	 * with the {@code spacer} format gets a comma between each group of three digits ("931885" is "931,885"), the way
+	 * the game shows it; any other number, or a value that is not a whole number, is drawn as it was given.
+	 */
+	private static String shown(Matcher variable, Map<String, String> values)
+	{
+		final String value = values.getOrDefault(variable.group(1) + "_" + variable.group(2), "");
+		if (!"int".equals(variable.group(1)) || !"spacer".equals(variable.group(3)))
+		{
+			return value;
+		}
+		try
+		{
+			return String.format(Locale.ROOT, "%,d", Long.parseLong(value.trim()));
+		}
+		catch (NumberFormatException e)
+		{
+			return value;
+		}
 	}
 
 	/**
@@ -302,12 +327,12 @@ final class ChatText
 			{
 				continue;
 			}
-			if (variable.group(2) != null)
+			if (variable.group(4) != null)
 			{
-				values.put(variable.group(1), variable.group(3));
+				values.put(variable.group(1) + "_" + variable.group(2), variable.group(5));
 				continue;
 			}
-			final int length = values.getOrDefault(variable.group(1), "").length();
+			final int length = shown(variable, values).length();
 			for (int k = 0; k < length && next < taglessLength; k++)
 			{
 				opens[next] = tags.start();
